@@ -215,6 +215,10 @@ public final class FoldService extends AccessibilityService {
                 flags,
                 PixelFormat.TRANSLUCENT);
         lp.gravity=Gravity.TOP|Gravity.START;lp.setTitle("Duo Fold optical layer");
+        // Android 12+ drops touches that pass through an overlay window unless the
+        // window is marked trusted; without this the full-screen optical layer makes
+        // the whole device untouchable after the effect starts.
+        markTrustedOverlay(lp);
         lp.layoutInDisplayCutoutMode=Build.VERSION.SDK_INT>=30
                 ?WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
                 :WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
@@ -224,6 +228,15 @@ public final class FoldService extends AccessibilityService {
         if(Build.VERSION.SDK_INT<31)view.setAlpha(0f);
         wm.addView(view,lp);
     }
+
+    /** LayoutParams#setTrustedOverlay is @hide on some builds; call it reflectively. */
+    private static void markTrustedOverlay(WindowManager.LayoutParams lp) {
+        if(Build.VERSION.SDK_INT<31) return;
+        try {
+            WindowManager.LayoutParams.class.getMethod("setTrustedOverlay",boolean.class).invoke(lp,true);
+        } catch(Throwable ignored) {}
+    }
+
     private void beginCapture(Surface surface,int w,int h) {
         if(!active || view==null) return;
         setIntercept(false);captureReady=false;started=SystemClock.uptimeMillis();lastFrame=0;
